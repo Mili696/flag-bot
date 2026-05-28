@@ -1,14 +1,4 @@
 const express = require("express");
-const app = express();
-
-app.get("/", (req, res) => {
-  res.send("Mili bot is alive");
-});
-
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log("Web server running on port " + PORT);
-});
 const fs = require("fs");
 const {
   Client,
@@ -19,7 +9,19 @@ const {
   PermissionsBitField
 } = require("discord.js");
 
-// ===== CONFIG =====
+// ================= EXPRESS SERVER =================
+const app = express();
+
+app.get("/", (req, res) => {
+  res.send("Mili bot is alive");
+});
+
+const PORT = process.env.PORT || 10000;
+app.listen(PORT, () => {
+  console.log("Web server running on port " + PORT);
+});
+
+// ================= CONFIG =================
 const TOKEN = process.env.TOKEN;
 const CLIENT_ID = "1485229970946002994";
 const GUILD_ID = "1434221318005588061";
@@ -31,7 +33,7 @@ if (!TOKEN) {
   process.exit(1);
 }
 
-// ===== FILES =====
+// ================= FILE SYSTEM =================
 const FILE = "./users.json";
 
 if (!fs.existsSync(FILE)) {
@@ -40,14 +42,14 @@ if (!fs.existsSync(FILE)) {
 
 let users = JSON.parse(fs.readFileSync(FILE));
 
-// ===== DATA =====
+// ================= MEMORY =================
 let joinedToday = [];
 let leftToday = [];
 let dailyCookies = 0;
 let goldenCookies = 0;
 let messageStats = {};
 
-// ===== CLIENT =====
+// ================= DISCORD CLIENT =================
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
@@ -57,12 +59,12 @@ const client = new Client({
   ]
 });
 
-// ===== SAVE =====
+// ================= SAVE FUNCTION =================
 function save() {
   fs.writeFileSync(FILE, JSON.stringify(users, null, 2));
 }
 
-// ===== USER =====
+// ================= USER SYSTEM =================
 function getUser(id, username) {
   if (!users[id]) {
     users[id] = {
@@ -72,11 +74,10 @@ function getUser(id, username) {
       afkReason: ""
     };
   }
-
   return users[id];
 }
 
-// ===== COMMANDS =====
+// ================= SLASH COMMANDS =================
 const commands = [
   new SlashCommandBuilder()
     .setName("cookies")
@@ -97,20 +98,21 @@ const commands = [
     )
 ].map(cmd => cmd.toJSON());
 
-// ===== CLIENT REST (SAFE LATER) =====
 const rest = new REST({ version: "10" }).setToken(TOKEN);
 
-// ===== JOIN TRACKING =====
+// ================= EVENTS =================
+
+// JOIN
 client.on("guildMemberAdd", member => {
   joinedToday.push(member.user.username);
 });
 
-// ===== LEAVE TRACKING =====
+// LEAVE
 client.on("guildMemberRemove", member => {
   leftToday.push(member.user.username);
 });
 
-// ===== MESSAGE EVENT =====
+// MESSAGE SYSTEM
 client.on("messageCreate", async msg => {
   if (msg.author.bot) return;
 
@@ -123,7 +125,7 @@ client.on("messageCreate", async msg => {
 
   messageStats[msg.author.username]++;
 
-  // AFK REMOVE
+  // AFK RETURN
   if (user.afk) {
     user.afk = false;
     user.afkReason = "";
@@ -131,14 +133,12 @@ client.on("messageCreate", async msg => {
     msg.reply("welcome back, AFK removed");
   }
 
-  // AFK MENTIONS
+  // AFK MENTION
   msg.mentions.users.forEach(mentioned => {
     const mentionedUser = getUser(mentioned.id, mentioned.username);
 
     if (mentionedUser.afk) {
-      msg.reply(
-        mentioned.username + " is currently AFK: " + mentionedUser.afkReason
-      );
+      msg.reply(`${mentioned.username} is currently AFK: ${mentionedUser.afkReason}`);
     }
   });
 
@@ -153,10 +153,7 @@ client.on("messageCreate", async msg => {
 
     await msg.react("🍪");
 
-    if (Math.random() < 0.15) {
-      msg.reply("another cookie added");
-    }
-
+    if (Math.random() < 0.15) msg.reply("another cookie added");
     if (Math.random() < 0.01) {
       goldenCookies++;
       msg.reply("golden cookie found");
@@ -178,8 +175,7 @@ client.on("messageCreate", async msg => {
 
   if (sleepTriggers.some(word => content.includes(word))) {
     const reactions = ["🌙", "😴"];
-    const reaction = reactions[Math.floor(Math.random() * reactions.length)];
-    msg.react(reaction);
+    msg.react(reactions[Math.floor(Math.random() * reactions.length)]);
   }
 
   // BIRTHDAY
@@ -189,9 +185,7 @@ client.on("messageCreate", async msg => {
 
   // TIMEOUT
   if (content.startsWith("mili timeout")) {
-    if (!msg.member.permissions.has(PermissionsBitField.Flags.ModerateMembers)) {
-      return;
-    }
+    if (!msg.member.permissions.has(PermissionsBitField.Flags.ModerateMembers)) return;
 
     const member = msg.mentions.members.first();
     const args = content.split(" ");
@@ -202,15 +196,12 @@ client.on("messageCreate", async msg => {
     }
 
     await member.timeout(minutes * 60 * 1000);
-
-    msg.reply("enjoy your timeout " + member + " — " + minutes + " minutes");
+    msg.reply(`enjoy your timeout ${member} — ${minutes} minutes`);
   }
 
   // UNTIMEOUT
   if (content.startsWith("mili untimeout")) {
-    if (!msg.member.permissions.has(PermissionsBitField.Flags.ModerateMembers)) {
-      return;
-    }
+    if (!msg.member.permissions.has(PermissionsBitField.Flags.ModerateMembers)) return;
 
     const member = msg.mentions.members.first();
     if (!member) return;
@@ -219,14 +210,11 @@ client.on("messageCreate", async msg => {
     msg.reply(`timeout removed for ${member}`);
   }
 
-  // TICKET ASSISTANT
-  if (
-    msg.channel.name &&
-    msg.channel.name.startsWith("staff-application")
-  ) {
-    const recentMessages = await msg.channel.messages.fetch({ limit: 10 });
+  // STAFF FORM HELPER
+  if (msg.channel.name?.startsWith("staff-application")) {
+    const recent = await msg.channel.messages.fetch({ limit: 10 });
 
-    const alreadySent = recentMessages.some(
+    const alreadySent = recent.some(
       m =>
         m.author.id === client.user.id &&
         m.content.includes("ᴘʟᴇᴀꜱᴇ ꜰɪʟʟ ᴏᴜᴛ")
@@ -240,7 +228,7 @@ client.on("messageCreate", async msg => {
   }
 });
 
-// ===== DAILY REPORT =====
+// ================= DAILY REPORT =================
 setInterval(async () => {
   const guild = client.guilds.cache.get(GUILD_ID);
   if (!guild) return;
@@ -258,8 +246,8 @@ setInterval(async () => {
     }
   }
 
-  const report =
-`Daily Server Report
+  const report = `
+Daily Server Report
 
 Joined: ${joinedToday.length}
 ${joinedToday.map(u => `- ${u}`).join("\n") || "none"}
@@ -274,7 +262,8 @@ Cookies Today:
 ${dailyCookies}
 
 Golden Cookies:
-${goldenCookies}`;
+${goldenCookies}
+`;
 
   channel.send(report);
 
@@ -285,16 +274,14 @@ ${goldenCookies}`;
   messageStats = {};
 }, 86400000);
 
-// ===== SLASH COMMANDS =====
+// ================= SLASH COMMANDS =================
 client.on("interactionCreate", async interaction => {
   if (!interaction.isChatInputCommand()) return;
 
   const user = getUser(interaction.user.id, interaction.user.username);
 
   if (interaction.commandName === "cookies") {
-    return interaction.reply(
-      `${interaction.user.username} has ${user.cookies} cookies`
-    );
+    return interaction.reply(`${interaction.user.username} has ${user.cookies} cookies`);
   }
 
   if (interaction.commandName === "cookietop") {
@@ -314,14 +301,13 @@ client.on("interactionCreate", async interaction => {
 
     user.afk = true;
     user.afkReason = reason;
-
     save();
 
     return interaction.reply(`you are now AFK: ${reason}`);
   }
 });
 
-// ===== READY (REGISTER COMMANDS HERE SAFE) =====
+// ================= READY =================
 client.once("ready", async () => {
   console.log(`Mili online as ${client.user.tag}`);
 
@@ -337,5 +323,9 @@ client.once("ready", async () => {
   }
 });
 
-// ===== LOGIN =====
+// ================= SAFETY =================
+client.on("error", console.error);
+process.on("unhandledRejection", console.error);
+
+// ================= LOGIN =================
 client.login(TOKEN);
