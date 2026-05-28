@@ -1,248 +1,341 @@
-const { 
-  Client, 
-  GatewayIntentBits, 
-  EmbedBuilder, 
-  Colors 
-} = require('discord.js');
+const express = require("express");
+const app = express();
 
+app.get("/", (req, res) => {
+  res.send("Mili bot is alive");
+});
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+  console.log("Web server running on port " + PORT);
+});
+const fs = require("fs");
+const {
+  Client,
+  GatewayIntentBits,
+  REST,
+  Routes,
+  SlashCommandBuilder,
+  PermissionsBitField
+} = require("discord.js");
+
+// ===== CONFIG =====
+const TOKEN = process.env.TOKEN;
+const CLIENT_ID = "1485229970946002994";
+const GUILD_ID = "1434221318005588061";
+const REPORT_CHANNEL_ID = "1507340363852152902";
+
+// ❗ STOP CRASH IF TOKEN MISSING
+if (!TOKEN) {
+  console.error("❌ TOKEN is missing in environment variables");
+  process.exit(1);
+}
+
+// ===== FILES =====
+const FILE = "./users.json";
+
+if (!fs.existsSync(FILE)) {
+  fs.writeFileSync(FILE, "{}");
+}
+
+let users = JSON.parse(fs.readFileSync(FILE));
+
+// ===== DATA =====
+let joinedToday = [];
+let leftToday = [];
+let dailyCookies = 0;
+let goldenCookies = 0;
+let messageStats = {};
+
+// ===== CLIENT =====
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
     GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.MessageContent
+    GatewayIntentBits.MessageContent,
+    GatewayIntentBits.GuildMembers
   ]
 });
 
-const CHANNEL_ID = "1475491309245435994";
-const FLAG_INTERVAL = 15 * 60 * 1000;
-const ROUND_TIME = 30 * 1000;
-
-let mode = "easy";
-
-// 🌍 FULL FLAGS LIST (yours + aliases added)
-const flags = [
-  { name: "afghanistan", aliases: [], url: "https://flagcdn.com/w320/af.png" },
-  { name: "albania", aliases: [], url: "https://flagcdn.com/w320/al.png" },
-  { name: "algeria", aliases: [], url: "https://flagcdn.com/w320/dz.png" },
-  { name: "andorra", aliases: [], url: "https://flagcdn.com/w320/ad.png" },
-  { name: "angola", aliases: [], url: "https://flagcdn.com/w320/ao.png" },
-  { name: "argentina", aliases: [], url: "https://flagcdn.com/w320/ar.png" },
-  { name: "armenia", aliases: [], url: "https://flagcdn.com/w320/am.png" },
-  { name: "australia", aliases: [], url: "https://flagcdn.com/w320/au.png" },
-  { name: "austria", aliases: [], url: "https://flagcdn.com/w320/at.png" },
-  { name: "azerbaijan", aliases: [], url: "https://flagcdn.com/w320/az.png" },
-  { name: "bahamas", aliases: [], url: "https://flagcdn.com/w320/bs.png" },
-  { name: "bahrain", aliases: [], url: "https://flagcdn.com/w320/bh.png" },
-  { name: "bangladesh", aliases: [], url: "https://flagcdn.com/w320/bd.png" },
-  { name: "barbados", aliases: [], url: "https://flagcdn.com/w320/bb.png" },
-  { name: "belarus", aliases: [], url: "https://flagcdn.com/w320/by.png" },
-  { name: "belgium", aliases: [], url: "https://flagcdn.com/w320/be.png" },
-  { name: "belize", aliases: [], url: "https://flagcdn.com/w320/bz.png" },
-  { name: "benin", aliases: [], url: "https://flagcdn.com/w320/bj.png" },
-  { name: "bhutan", aliases: [], url: "https://flagcdn.com/w320/bt.png" },
-  { name: "bolivia", aliases: [], url: "https://flagcdn.com/w320/bo.png" },
-  { name: "bosnia and herzegovina", aliases: [], url: "https://flagcdn.com/w320/ba.png" },
-  { name: "botswana", aliases: [], url: "https://flagcdn.com/w320/bw.png" },
-  { name: "brazil", aliases: [], url: "https://flagcdn.com/w320/br.png" },
-  { name: "brunei", aliases: [], url: "https://flagcdn.com/w320/bn.png" },
-  { name: "bulgaria", aliases: [], url: "https://flagcdn.com/w320/bg.png" },
-  { name: "burkina faso", aliases: [], url: "https://flagcdn.com/w320/bf.png" },
-  { name: "burundi", aliases: [], url: "https://flagcdn.com/w320/bi.png" },
-  { name: "cambodia", aliases: [], url: "https://flagcdn.com/w320/kh.png" },
-  { name: "cameroon", aliases: [], url: "https://flagcdn.com/w320/cm.png" },
-  { name: "canada", aliases: [], url: "https://flagcdn.com/w320/ca.png" },
-  { name: "chile", aliases: [], url: "https://flagcdn.com/w320/cl.png" },
-  { name: "china", aliases: [], url: "https://flagcdn.com/w320/cn.png" },
-  { name: "colombia", aliases: [], url: "https://flagcdn.com/w320/co.png" },
-  { name: "costa rica", aliases: [], url: "https://flagcdn.com/w320/cr.png" },
-  { name: "croatia", aliases: [], url: "https://flagcdn.com/w320/hr.png" },
-  { name: "cuba", aliases: [], url: "https://flagcdn.com/w320/cu.png" },
-  { name: "cyprus", aliases: [], url: "https://flagcdn.com/w320/cy.png" },
-  { name: "czech republic", aliases: ["czechia"], url: "https://flagcdn.com/w320/cz.png" },
-  { name: "denmark", aliases: [], url: "https://flagcdn.com/w320/dk.png" },
-  { name: "dominican republic", aliases: [], url: "https://flagcdn.com/w320/do.png" },
-  { name: "ecuador", aliases: [], url: "https://flagcdn.com/w320/ec.png" },
-  { name: "egypt", aliases: [], url: "https://flagcdn.com/w320/eg.png" },
-  { name: "estonia", aliases: [], url: "https://flagcdn.com/w320/ee.png" },
-  { name: "ethiopia", aliases: [], url: "https://flagcdn.com/w320/et.png" },
-  { name: "finland", aliases: [], url: "https://flagcdn.com/w320/fi.png" },
-  { name: "france", aliases: [], url: "https://flagcdn.com/w320/fr.png" },
-  { name: "georgia", aliases: [], url: "https://flagcdn.com/w320/ge.png" },
-  { name: "germany", aliases: [], url: "https://flagcdn.com/w320/de.png" },
-  { name: "ghana", aliases: [], url: "https://flagcdn.com/w320/gh.png" },
-  { name: "greece", aliases: [], url: "https://flagcdn.com/w320/gr.png" },
-  { name: "hungary", aliases: [], url: "https://flagcdn.com/w320/hu.png" },
-  { name: "iceland", aliases: [], url: "https://flagcdn.com/w320/is.png" },
-  { name: "india", aliases: [], url: "https://flagcdn.com/w320/in.png" },
-  { name: "indonesia", aliases: [], url: "https://flagcdn.com/w320/id.png" },
-  { name: "iran", aliases: [], url: "https://flagcdn.com/w320/ir.png" },
-  { name: "iraq", aliases: [], url: "https://flagcdn.com/w320/iq.png" },
-  { name: "ireland", aliases: [], url: "https://flagcdn.com/w320/ie.png" },
-  { name: "israel", aliases: [], url: "https://flagcdn.com/w320/il.png" },
-  { name: "italy", aliases: [], url: "https://flagcdn.com/w320/it.png" },
-  { name: "jamaica", aliases: [], url: "https://flagcdn.com/w320/jm.png" },
-  { name: "japan", aliases: [], url: "https://flagcdn.com/w320/jp.png" },
-  { name: "jordan", aliases: [], url: "https://flagcdn.com/w320/jo.png" },
-  { name: "kazakhstan", aliases: [], url: "https://flagcdn.com/w320/kz.png" },
-  { name: "kenya", aliases: [], url: "https://flagcdn.com/w320/ke.png" },
-  { name: "kuwait", aliases: [], url: "https://flagcdn.com/w320/kw.png" },
-  { name: "lebanon", aliases: [], url: "https://flagcdn.com/w320/lb.png" },
-  { name: "libya", aliases: [], url: "https://flagcdn.com/w320/ly.png" },
-  { name: "lithuania", aliases: [], url: "https://flagcdn.com/w320/lt.png" },
-  { name: "luxembourg", aliases: [], url: "https://flagcdn.com/w320/lu.png" },
-  { name: "malaysia", aliases: [], url: "https://flagcdn.com/w320/my.png" },
-  { name: "mexico", aliases: [], url: "https://flagcdn.com/w320/mx.png" },
-  { name: "morocco", aliases: [], url: "https://flagcdn.com/w320/ma.png" },
-  { name: "netherlands", aliases: [], url: "https://flagcdn.com/w320/nl.png" },
-  { name: "new zealand", aliases: [], url: "https://flagcdn.com/w320/nz.png" },
-  { name: "nigeria", aliases: [], url: "https://flagcdn.com/w320/ng.png" },
-  { name: "north korea", aliases: ["dprk"], url: "https://flagcdn.com/w320/kp.png" },
-  { name: "norway", aliases: [], url: "https://flagcdn.com/w320/no.png" },
-  { name: "oman", aliases: [], url: "https://flagcdn.com/w320/om.png" },
-  { name: "pakistan", aliases: [], url: "https://flagcdn.com/w320/pk.png" },
-  { name: "peru", aliases: [], url: "https://flagcdn.com/w320/pe.png" },
-  { name: "philippines", aliases: [], url: "https://flagcdn.com/w320/ph.png" },
-  { name: "poland", aliases: [], url: "https://flagcdn.com/w320/pl.png" },
-  { name: "portugal", aliases: [], url: "https://flagcdn.com/w320/pt.png" },
-  { name: "qatar", aliases: [], url: "https://flagcdn.com/w320/qa.png" },
-  { name: "romania", aliases: [], url: "https://flagcdn.com/w320/ro.png" },
-  { name: "russia", aliases: [], url: "https://flagcdn.com/w320/ru.png" },
-  { name: "saudi arabia", aliases: [], url: "https://flagcdn.com/w320/sa.png" },
-  { name: "serbia", aliases: [], url: "https://flagcdn.com/w320/rs.png" },
-  { name: "singapore", aliases: [], url: "https://flagcdn.com/w320/sg.png" },
-  { name: "slovakia", aliases: [], url: "https://flagcdn.com/w320/sk.png" },
-  { name: "slovenia", aliases: [], url: "https://flagcdn.com/w320/si.png" },
-  { name: "south africa", aliases: [], url: "https://flagcdn.com/w320/za.png" },
-  { name: "south korea", aliases: ["korea"], url: "https://flagcdn.com/w320/kr.png" },
-  { name: "spain", aliases: [], url: "https://flagcdn.com/w320/es.png" },
-  { name: "sweden", aliases: [], url: "https://flagcdn.com/w320/se.png" },
-  { name: "switzerland", aliases: [], url: "https://flagcdn.com/w320/ch.png" },
-  { name: "syria", aliases: [], url: "https://flagcdn.com/w320/sy.png" },
-  { name: "thailand", aliases: [], url: "https://flagcdn.com/w320/th.png" },
-  { name: "tunisia", aliases: [], url: "https://flagcdn.com/w320/tn.png" },
-  { name: "turkey", aliases: [], url: "https://flagcdn.com/w320/tr.png" },
-  { name: "ukraine", aliases: [], url: "https://flagcdn.com/w320/ua.png" },
-  { name: "united arab emirates", aliases: ["uae"], url: "https://flagcdn.com/w320/ae.png" },
-  { name: "united kingdom", aliases: ["uk", "britain"], url: "https://flagcdn.com/w320/gb.png" },
-  { name: "united states", aliases: ["usa", "us"], url: "https://flagcdn.com/w320/us.png" },
-  { name: "vietnam", aliases: [], url: "https://flagcdn.com/w320/vn.png" }
-];
-
-let currentFlag = null;
-let roundActive = false;
-let scores = {};
-let streaks = {};
-let currentMessage = null;
-
-function getHint(name) {
-  if (mode === "easy") {
-    return `💡 Starts with ${name[0].toUpperCase()} (${name.length} letters)`;
-  } else {
-    return `💡 First letter: ${name[0].toUpperCase()}`;
-  }
+// ===== SAVE =====
+function save() {
+  fs.writeFileSync(FILE, JSON.stringify(users, null, 2));
 }
 
-async function startRound() {
-  if (roundActive) return;
+// ===== USER =====
+function getUser(id, username) {
+  if (!users[id]) {
+    users[id] = {
+      username,
+      cookies: 0,
+      afk: false,
+      afkReason: ""
+    };
+  }
 
-  const channel = await client.channels.fetch(CHANNEL_ID);
-  const random = flags[Math.floor(Math.random() * flags.length)];
-
-  currentFlag = random;
-  roundActive = true;
-
-  const embed = new EmbedBuilder()
-    .setTitle(`🌍 Guess the flag! (${mode.toUpperCase()})`)
-    .setImage(random.url)
-    .setColor(Colors.Blue)
-    .setFooter({ text: "⏳ 30s | !hint" });
-
-  currentMessage = await channel.send({ embeds: [embed] });
-
-  setTimeout(endRound, ROUND_TIME);
+  return users[id];
 }
 
-async function endRound() {
-  if (!roundActive) return;
+// ===== COMMANDS =====
+const commands = [
+  new SlashCommandBuilder()
+    .setName("cookies")
+    .setDescription("View your cookie count"),
 
-  roundActive = false;
+  new SlashCommandBuilder()
+    .setName("cookietop")
+    .setDescription("View cookie leaderboard"),
 
-  const embed = new EmbedBuilder()
-    .setTitle("⏰ Time’s up!")
-    .setDescription(`Answer: **${currentFlag.name}**`)
-    .setColor(Colors.Grey)
-    .setImage(currentMessage.embeds[0].image.url);
+  new SlashCommandBuilder()
+    .setName("afk")
+    .setDescription("Set your AFK status")
+    .addStringOption(option =>
+      option
+        .setName("reason")
+        .setDescription("Why are you AFK?")
+        .setRequired(true)
+    )
+].map(cmd => cmd.toJSON());
 
-  await currentMessage.edit({ embeds: [embed] });
+// ===== CLIENT REST (SAFE LATER) =====
+const rest = new REST({ version: "10" }).setToken(TOKEN);
 
-  currentFlag = null;
-}
+// ===== JOIN TRACKING =====
+client.on("guildMemberAdd", member => {
+  joinedToday.push(member.user.username);
+});
 
-client.on("messageCreate", async (message) => {
-  if (message.author.bot) return;
+// ===== LEAVE TRACKING =====
+client.on("guildMemberRemove", member => {
+  leftToday.push(member.user.username);
+});
 
-  const guess = message.content.toLowerCase();
+// ===== MESSAGE EVENT =====
+client.on("messageCreate", async msg => {
+  if (msg.author.bot) return;
 
-  if (guess === "!leaderboard") {
-    const sorted = Object.entries(scores).sort((a, b) => b[1] - a[1]).slice(0, 5);
-    if (!sorted.length) return message.channel.send("No scores yet!");
+  const content = msg.content.toLowerCase();
+  const user = getUser(msg.author.id, msg.author.username);
 
-    const text = sorted.map(([id, score], i) => `${i + 1}. <@${id}> - ${score}`).join("\n");
-    return message.channel.send(`🏆 Leaderboard:\n${text}`);
+  if (!messageStats[msg.author.username]) {
+    messageStats[msg.author.username] = 0;
   }
 
-  if (guess.startsWith("!mode")) {
-    mode = guess.includes("hard") ? "hard" : "easy";
-    return message.channel.send(`Mode set to ${mode}`);
+  messageStats[msg.author.username]++;
+
+  // AFK REMOVE
+  if (user.afk) {
+    user.afk = false;
+    user.afkReason = "";
+    save();
+    msg.reply("welcome back, AFK removed");
   }
 
-  if (guess === "!hint" && roundActive) {
-    return message.channel.send(getHint(currentFlag.name));
+  // AFK MENTIONS
+  msg.mentions.users.forEach(mentioned => {
+    const mentionedUser = getUser(mentioned.id, mentioned.username);
+
+    if (mentionedUser.afk) {
+      msg.reply(
+        mentioned.username + " is currently AFK: " + mentionedUser.afkReason
+      );
+    }
+  });
+
+  // COOKIE SYSTEM
+  const cookieMatches = content.match(/cookie/g);
+
+  if (cookieMatches) {
+    const amount = cookieMatches.length;
+
+    user.cookies += amount;
+    dailyCookies += amount;
+
+    await msg.react("🍪");
+
+    if (Math.random() < 0.15) {
+      msg.reply("another cookie added");
+    }
+
+    if (Math.random() < 0.01) {
+      goldenCookies++;
+      msg.reply("golden cookie found");
+    }
+
+    save();
   }
 
-  if (!roundActive) return;
+  // SLEEP REACTIONS
+  const sleepTriggers = [
+    "goodnight",
+    "good night",
+    "sleep",
+    "sleeping",
+    "sleep tight",
+    "sleep well",
+    "night"
+  ];
 
-  const correct =
-    guess === currentFlag.name ||
-    currentFlag.aliases.includes(guess);
+  if (sleepTriggers.some(word => content.includes(word))) {
+    const reactions = ["🌙", "😴"];
+    const reaction = reactions[Math.floor(Math.random() * reactions.length)];
+    msg.react(reaction);
+  }
 
-  if (correct) {
-    roundActive = false;
+  // BIRTHDAY
+  if (content.includes("happy birthday")) {
+    msg.reply("happy birthday love");
+  }
 
-    const userId = message.author.id;
-    streaks[userId] = (streaks[userId] || 0) + 1;
+  // TIMEOUT
+  if (content.startsWith("mili timeout")) {
+    if (!msg.member.permissions.has(PermissionsBitField.Flags.ModerateMembers)) {
+      return;
+    }
 
-    let points = 1;
-    if (streaks[userId] >= 3) points = 2;
+    const member = msg.mentions.members.first();
+    const args = content.split(" ");
+    const minutes = parseInt(args[3]);
 
-    scores[userId] = (scores[userId] || 0) + points;
+    if (!member || isNaN(minutes)) {
+      return msg.reply("usage: mili timeout @user minutes");
+    }
 
-    await message.react("✅");
+    await member.timeout(minutes * 60 * 1000);
 
-    const embed = new EmbedBuilder()
-      .setTitle("🏆 Correct!")
-      .setDescription(
-        `${message.author} got it!\n\n` +
-        `Answer: ${currentFlag.name}\n` +
-        `+${points} points\n` +
-        `🔥 Streak: ${streaks[userId]}\n` +
-        `Total: ${scores[userId]}`
-      )
-      .setColor(Colors.Green)
-      .setImage(currentMessage.embeds[0].image.url);
+    msg.reply("enjoy your timeout " + member + " — " + minutes + " minutes");
+  }
 
-    await currentMessage.edit({ embeds: [embed] });
+  // UNTIMEOUT
+  if (content.startsWith("mili untimeout")) {
+    if (!msg.member.permissions.has(PermissionsBitField.Flags.ModerateMembers)) {
+      return;
+    }
 
-    currentFlag = null;
-  } else {
-    await message.react("❌");
+    const member = msg.mentions.members.first();
+    if (!member) return;
+
+    await member.timeout(null);
+    msg.reply(`timeout removed for ${member}`);
+  }
+
+  // TICKET ASSISTANT
+  if (
+    msg.channel.name &&
+    msg.channel.name.startsWith("staff-application")
+  ) {
+    const recentMessages = await msg.channel.messages.fetch({ limit: 10 });
+
+    const alreadySent = recentMessages.some(
+      m =>
+        m.author.id === client.user.id &&
+        m.content.includes("ᴘʟᴇᴀꜱᴇ ꜰɪʟʟ ᴏᴜᴛ")
+    );
+
+    if (!alreadySent) {
+      msg.channel.send(
+        `> ᴘʟᴇᴀꜱᴇ ꜰɪʟʟ ᴏᴜᴛ ᴛʜɪꜱ ꜰᴏʀᴍ, ᴛʜᴀɴᴋꜱ ~ꜱᴄ\nhttps://forms.gle/YKp9oRNRtTNdjRkW7`
+      );
+    }
   }
 });
 
-client.once("clientReady", () => {
-  console.log(`Logged in as ${client.user.tag}`);
-  startRound();
-  setInterval(startRound, FLAG_INTERVAL);
+// ===== DAILY REPORT =====
+setInterval(async () => {
+  const guild = client.guilds.cache.get(GUILD_ID);
+  if (!guild) return;
+
+  const channel = guild.channels.cache.get(REPORT_CHANNEL_ID);
+  if (!channel) return;
+
+  let mostActive = "none";
+  let highest = 0;
+
+  for (const user in messageStats) {
+    if (messageStats[user] > highest) {
+      highest = messageStats[user];
+      mostActive = user;
+    }
+  }
+
+  const report =
+`Daily Server Report
+
+Joined: ${joinedToday.length}
+${joinedToday.map(u => `- ${u}`).join("\n") || "none"}
+
+Left: ${leftToday.length}
+${leftToday.map(u => `- ${u}`).join("\n") || "none"}
+
+Most Active User:
+${mostActive} — ${highest} messages
+
+Cookies Today:
+${dailyCookies}
+
+Golden Cookies:
+${goldenCookies}`;
+
+  channel.send(report);
+
+  joinedToday = [];
+  leftToday = [];
+  dailyCookies = 0;
+  goldenCookies = 0;
+  messageStats = {};
+}, 86400000);
+
+// ===== SLASH COMMANDS =====
+client.on("interactionCreate", async interaction => {
+  if (!interaction.isChatInputCommand()) return;
+
+  const user = getUser(interaction.user.id, interaction.user.username);
+
+  if (interaction.commandName === "cookies") {
+    return interaction.reply(
+      `${interaction.user.username} has ${user.cookies} cookies`
+    );
+  }
+
+  if (interaction.commandName === "cookietop") {
+    const topUsers = Object.values(users)
+      .sort((a, b) => b.cookies - a.cookies)
+      .slice(0, 10);
+
+    const leaderboard = topUsers
+      .map((u, i) => `${i + 1}. ${u.username} — ${u.cookies}`)
+      .join("\n");
+
+    return interaction.reply(`Cookie Leaderboard\n\n${leaderboard}`);
+  }
+
+  if (interaction.commandName === "afk") {
+    const reason = interaction.options.getString("reason");
+
+    user.afk = true;
+    user.afkReason = reason;
+
+    save();
+
+    return interaction.reply(`you are now AFK: ${reason}`);
+  }
 });
 
-client.login(process.env.TOKEN);
+// ===== READY (REGISTER COMMANDS HERE SAFE) =====
+client.once("ready", async () => {
+  console.log(`Mili online as ${client.user.tag}`);
+
+  try {
+    await rest.put(
+      Routes.applicationGuildCommands(CLIENT_ID, GUILD_ID),
+      { body: commands }
+    );
+
+    console.log("Slash commands registered.");
+  } catch (err) {
+    console.error(err);
+  }
+});
+
+// ===== LOGIN =====
+client.login(TOKEN);
