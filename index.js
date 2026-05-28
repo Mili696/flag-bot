@@ -222,9 +222,9 @@ msg.reply(
       minutes * 60 * 1000
     );
 
-    msg.reply(
-      `enjoy your timeout ${member} — ${minutes} minutes`
-    );
+   msg.reply(
+      "enjoy your timeout " + member + " — " + minutes + " minutes"
+      );
   }
 
   // ===== UNTIMEOUT =====
