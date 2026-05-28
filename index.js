@@ -139,8 +139,8 @@ client.on("messageCreate", async msg => {
     );
 
     if (mentionedUser.afk) {
-      msg.reply(
-        `${mentioned.username} is currently AFK: ${mentionedUser.afkReason}`
+msg.reply(
+  mentioned.username + " is currently AFK: " + mentionedUser.afkReason
       );
     }
   });
