@@ -211,22 +211,21 @@ client.on("messageCreate", async msg => {
   }
 
   // STAFF FORM HELPER
-  if (msg.channel.name?.startsWith("staff-application")) {
-    const recent = await msg.channel.messages.fetch({ limit: 10 });
+ if (msg.channel.isTextBased() && msg.channel.name?.startsWith("staff-application")) {
+  const recentMessages = await msg.channel.messages.fetch({ limit: 10 });
 
-    const alreadySent = recent.some(
-      m =>
-        m.author.id === client.user.id &&
-        m.content.includes("ᴘʟᴇᴀꜱᴇ ꜰɪʟʟ ᴏᴜᴛ")
+  const alreadySent = recentMessages.some(
+    m =>
+      m.author.id === client.user.id &&
+      m.content.includes("ᴘʟᴇᴀꜱᴇ ꜰɪʟʟ ᴏᴜᴛ")
+  );
+
+  if (!alreadySent) {
+    await msg.channel.send(
+      `> ᴘʟᴇᴀꜱᴇ ꜰɪʟʟ ᴏᴜᴛ ᴛʜɪꜱ ꜰᴏʀᴍ, ᴛʜᴀɴᴋꜱ ~ꜱᴄ\nhttps://forms.gle/YKp9oRNRtTNdjRkW7`
     );
-
-    if (!alreadySent) {
-      msg.channel.send(
-        `> ᴘʟᴇᴀꜱᴇ ꜰɪʟʟ ᴏᴜᴛ ᴛʜɪꜱ ꜰᴏʀᴍ, ᴛʜᴀɴᴋꜱ ~ꜱᴄ\nhttps://forms.gle/YKp9oRNRtTNdjRkW7`
-      );
-    }
   }
-});
+}
 
 // ================= DAILY REPORT =================
 setInterval(async () => {
