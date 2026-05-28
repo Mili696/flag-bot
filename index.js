@@ -1,368 +1,392 @@
+```js
 const fs = require("fs");
 const {
   Client,
   GatewayIntentBits,
   REST,
   Routes,
-  SlashCommandBuilder
+  SlashCommandBuilder,
+  PermissionsBitField
 } = require("discord.js");
 
 // ===== CONFIG =====
 const TOKEN = process.env.TOKEN;
 const CLIENT_ID = "1485229970946002994";
 const GUILD_ID = "1434221318005588061";
+const REPORT_CHANNEL_ID = "1507340363852152902";
+
+// ===== FILES =====
+const FILE = "./users.json";
+
+if (!fs.existsSync(FILE)) {
+  fs.writeFileSync(FILE, "{}");
+}
+
+let users = JSON.parse(fs.readFileSync(FILE));
 
 // ===== DATA =====
-const FILE = "./users.json";
-if (!fs.existsSync(FILE)) fs.writeFileSync(FILE, "{}");
-let users = JSON.parse(fs.readFileSync(FILE));
+let joinedToday = [];
+let leftToday = [];
+let dailyCookies = 0;
+let goldenCookies = 0;
+let messageStats = {};
 
 // ===== CLIENT =====
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
     GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.MessageContent
+    GatewayIntentBits.MessageContent,
+    GatewayIntentBits.GuildMembers
   ]
 });
 
-// ===== UTILS =====
-const rand = arr => arr[Math.floor(Math.random() * arr.length)];
-const save = () => fs.writeFileSync(FILE, JSON.stringify(users, null, 2));
+// ===== SAVE =====
+function save() {
+  fs.writeFileSync(FILE, JSON.stringify(users, null, 2));
+}
 
-function getUser(id, name) {
+// ===== USER =====
+function getUser(id, username) {
   if (!users[id]) {
     users[id] = {
-      name,
-      score: 0,
-      labels: [],
+      username,
       cookies: 0,
-      blacklisted: false,
-      lastReply: 0
+      afk: false,
+      afkReason: ""
     };
   }
+
   return users[id];
-}
-
-// ===== LABEL SYSTEM =====
-function updateLabels(user) {
-  user.labels = [];
-
-  if (user.score > 10) user.labels.push("friendly");
-  if (user.score > 5) user.labels.push("loyal");
-  if (user.score < -10) user.labels.push("rude");
-  if (user.score < -20) user.labels.push("toxic");
-  if (user.cookies > 5) user.labels.push("cookie_addict");
-
-  if (Math.random() < 0.2) user.labels.push("chaotic");
-  if (user.blacklisted) user.labels.push("blacklisted");
-}
-
-// ===== REPLIES =====
-const savage = [
-"You talk a lot for someone saying nothing.",
-"I’ve seen better arguments from a wall.",
-"You really woke up and chose to be this dull.",
-"That was almost a thought. Try again.",
-"You’re consistent. Consistently disappointing.",
-"I don’t even need to try with you.",
-"You sound like effort. I don’t like effort.",
-"You bring nothing and still act confident.",
-"I’d explain it to you but I don’t have the patience.",
-"You’re loud without being interesting.",
-"You’re not special. Just persistent.",
-"That’s your best?",
-"You’re making this too easy.",
-"You say things like they matter.",
-"I almost respected that. Almost.",
-"You’re predictable.",
-"You’re not even worth a full response.",
-"I’ve heard worse. Not often though.",
-"You really think that works.",
-"You handle your own insults for me.",
-"You’re background noise that refuses to stay quiet.",
-"You’re trying. Not succeeding, but trying.",
-"You bring confusion, not value.",
-"You sound like a bad habit.",
-"You’re not impressive.",
-"You’re loud and wrong.",
-"You’re exhausting.",
-"You add nothing.",
-"You’re not interesting.",
-"Keep going. It’s entertaining in a sad way."
-];
-
-const flirty = [
-"Careful, you’re starting to get my attention.",
-"You always talk like this or just when I’m here?",
-"I might like you. Don’t ruin it.",
-"You’re bold. I respect that.",
-"You’ve got potential. Don’t waste it.",
-"I could get used to you.",
-"You’re a little chaotic. I like that.",
-"You’re trying to impress me.",
-"I notice you more than I should.",
-"You’re fun when you’re not being annoying.",
-"Don’t get too comfortable.",
-"You’re walking a fine line.",
-"I don’t hate this.",
-"You’re either clever or lucky.",
-"I’m watching you.",
-"You might be my favorite problem.",
-"Don’t make me like you.",
-"You’re getting interesting.",
-"You’ve got my attention.",
-"You’re different. I’ll decide if that’s good.",
-"I see you.",
-"You’re not boring.",
-"You’re almost worth it.",
-"You’re making this interesting.",
-"You’re hard to ignore."
-];
-
-const sweet = [
-"You’re alright. I don’t say that often.",
-"That was actually decent.",
-"I like this version of you.",
-"You’re better when you’re like this.",
-"Keep that energy.",
-"I can work with this.",
-"You’re improving.",
-"I don’t mind you right now.",
-"That was nice.",
-"You’re easy to talk to sometimes.",
-"I respect that.",
-"That felt genuine.",
-"You’re not as bad as I thought.",
-"Stay like this.",
-"That was good.",
-"I’ll remember that.",
-"You’re doing fine.",
-"That worked.",
-"I like that.",
-"You’re okay."
-];
-
-const bored = [
-"This place feels abandoned.",
-"You all gave up or what.",
-"I’ve seen livelier walls.",
-"This is painfully quiet.",
-"I refuse to carry this chat.",
-"Wake up or I’m leaving.",
-"This is what boredom looks like.",
-"I expected nothing and still got less.",
-"Say something interesting.",
-"I could fall asleep here."
-];
-
-const greetings = [
-"You again.",
-"Hello",
-"no.",
-"Hi. Let’s see how this goes.",
-"You showed up. Good.",
-"Morning. Don’t be boring.",
-"Go back to sleep bruh.",
-"hi human",
-"You’re here. Noted.",
-"you woke me up."
-];
-
-const laugh = [
-"That almost got me.",
-"yes..hahahaah",
-"laugh more, suits you.",
-"I get it.",
-"You’re enjoying this too much.",
-"You’re easily entertained.",
-"ok?",
-"D'ont laugh",
-];
-
-const cookieReplies = [
-"Another one?",
-"That’s a lot of cookies.",
-"You’re collecting these like it matters.",
-"I’m keeping count.",
-"You’re not sharing.",
-"This is too much...",
-"You again with cookies.",
-"At this point it’s a habit.",
-"Keep going. If it makes u happy."
-];
-
-const insultMilly = [
-"sybau",
-"You don’t get to talk like that.",
-"Fix your tone.",
-"I won’t repeat myself.",
-"language kiddo.",
-"You picked the wrong target.",
-"Don’t test me.",
-"I can shut this down quickly.",
-"You think u're better than me?",
-"Watch it."
-];
-
-// ===== TRIGGERS =====
-const triggers = {
-  swearing: ["fuck","shit","wtf","hoe","whore","faggot","asshole","dumbass","idiot","moron","stfu","sybau","nigga"],
-  dark: ["death","dead","die","jump","end it","life sucks"],
-  bored: ["boring","dead chat","is it dead","quiet","dry chat"],
-  laugh: ["lol","haha","funny","im dying"],
-  greet: ["hi","hello","hey","morning","goodmorning","yo","sup"],
-  cookie: ["cookie"]
-};
-
-// ===== PERSONALITY PICK =====
-function pickReply(user) {
-  if (user.blacklisted) {
-    if (Math.random() < 0.1) return "...";
-    return rand(savage);
-  }
-
-  if (user.score < -10) return rand(savage);
-  if (user.score > 10) return Math.random() < 0.5 ? rand(flirty) : rand(sweet);
-
-  const pools = [savage, flirty, sweet];
-  return rand(rand(pools));
 }
 
 // ===== COMMANDS =====
 const commands = [
   new SlashCommandBuilder()
-    .setName("help")
-    .setDescription("Milly guide"),
-
-  new SlashCommandBuilder()
-    .setName("blacklist")
-    .setDescription("Toggle blacklist")
-    .addUserOption(o =>
-      o.setName("user")
-       .setDescription("User to target")
-       .setRequired(true)
-    ),
-
-  new SlashCommandBuilder()
     .setName("cookies")
-    .setDescription("See cookies"),
+    .setDescription("View your cookie count"),
 
   new SlashCommandBuilder()
-    .setName("tag")
-    .setDescription("See labels")
-    .addUserOption(o =>
-      o.setName("user")
-       .setDescription("User to check")
-       .setRequired(false)
-    )
-].map(c => c.toJSON());
+    .setName("cookietop")
+    .setDescription("View cookie leaderboard"),
 
+  new SlashCommandBuilder()
+    .setName("afk")
+    .setDescription("Set your AFK status")
+    .addStringOption(option =>
+      option
+        .setName("reason")
+        .setDescription("Why are you AFK?")
+        .setRequired(true)
+    )
+].map(cmd => cmd.toJSON());
+
+// ===== REGISTER =====
 const rest = new REST({ version: "10" }).setToken(TOKEN);
+
 (async () => {
-  await rest.put(Routes.applicationGuildCommands(CLIENT_ID, GUILD_ID), { body: commands });
+  try {
+    await rest.put(
+      Routes.applicationGuildCommands(CLIENT_ID, GUILD_ID),
+      { body: commands }
+    );
+
+    console.log("Slash commands registered.");
+  } catch (err) {
+    console.error(err);
+  }
 })();
 
-// ===== MESSAGE =====
-client.on("messageCreate", async msg => {
-  if (msg.author.bot) return;
-if (msg.mentions.users.size > 0 && !msg.mentions.has(client.user.id)) {
-  return;
-}
-  const content = msg.content.toLowerCase();
-  const user = getUser(msg.author.id, msg.author.username);
-if (Date.now() - user.lastReply < 5000) return;
-  // cookie
-  if (triggers.cookie.some(w => content.includes(w))) {
-    user.cookies++;
-    user.lastReply = Date.now();
-    updateLabels(user);
-    save();
-    return msg.reply(rand(cookieReplies));
-  }
-
-  // insult milly
-  if (content.includes("mili") && triggers.swearing.some(w => content.includes(w))) {
-    user.score -= 5;
-    updateLabels(user);
-    save();
-    return msg.reply(rand(insultMilly));
-  }
-
-  // greet
- // greet
-if (triggers.greet.some(w => content.includes(w))) {
-  user.score += 1; 
-  user.lastReply = Date.now();
-  updateLabels(user);
-  save();
-  return msg.reply(rand(greetings));
-}
-
-  // laugh
-  if (triggers.laugh.some(w => content.includes(w))) {
-    user.lastReply = Date.now();
-    return msg.reply(rand(laugh));
-  }
-
-  // bored
-  if (triggers.bored.some(w => content.includes(w))) {
-    user.lastReply = Date.now();
-    return msg.reply(rand(bored));
-  }
-
-  // direct call
-  if (content.includes("mili")) {
-    user.lastReply = Date.now();
-    return msg.reply(pickReply(user));
-  }
-
-  // random
-// random
-if (Math.random() < 0.05 && msg.mentions.users.size === 0) {
-  user.lastReply = Date.now();
-  return msg.reply(pickReply(user));
-}
-
-  save();
+// ===== JOIN TRACKING =====
+client.on("guildMemberAdd", member => {
+  joinedToday.push(member.user.username);
 });
 
-// ===== SLASH =====
-client.on("interactionCreate", async i => {
-  if (!i.isChatInputCommand()) return;
+// ===== LEAVE TRACKING =====
+client.on("guildMemberRemove", member => {
+  leftToday.push(member.user.username);
+});
 
-  if (i.commandName === "help") {
-    return i.reply("Talk to Milly. She reacts, remembers, and judges.");
+// ===== MESSAGE EVENT =====
+client.on("messageCreate", async msg => {
+  if (msg.author.bot) return;
+
+  const content = msg.content.toLowerCase();
+  const user = getUser(msg.author.id, msg.author.username);
+
+  // ===== MESSAGE STATS =====
+  if (!messageStats[msg.author.username]) {
+    messageStats[msg.author.username] = 0;
   }
 
-  if (i.commandName === "blacklist") {
-    const u = i.options.getUser("user");
-    const t = getUser(u.id, u.username);
-    t.blacklisted = !t.blacklisted;
+  messageStats[msg.author.username]++;
+
+  // ===== REMOVE AFK =====
+  if (user.afk) {
+    user.afk = false;
+    user.afkReason = "";
+
     save();
-    return i.reply(`${u.username} blacklist: ${t.blacklisted}`);
+
+    msg.reply("welcome back, AFK removed");
   }
 
-  if (i.commandName === "cookies") {
-    const u = getUser(i.user.id, i.user.username);
-    return i.reply(`You have ${u.cookies} cookies`);
+  // ===== AFK MENTIONS =====
+  msg.mentions.users.forEach(mentioned => {
+    const mentionedUser = getUser(
+      mentioned.id,
+      mentioned.username
+    );
+
+    if (mentionedUser.afk) {
+      msg.reply(
+        `${mentioned.username} is currently AFK: ${mentionedUser.afkReason}`
+      );
+    }
+  });
+
+  // ===== COOKIE SYSTEM =====
+  const cookieMatches = content.match(/cookie/g);
+
+  if (cookieMatches) {
+    const amount = cookieMatches.length;
+
+    user.cookies += amount;
+    dailyCookies += amount;
+
+    await msg.react("🍪");
+
+    // occasional reply
+    if (Math.random() < 0.15) {
+      msg.reply("another cookie added");
+    }
+
+    // rare golden cookie
+    if (Math.random() < 0.01) {
+      goldenCookies++;
+
+      msg.reply("golden cookie found");
+    }
+
+    save();
   }
 
-  if (i.commandName === "tag") {
-    const u = i.options.getUser("user") || i.user;
-    const d = getUser(u.id, u.username);
-    return i.reply(`Score: ${d.score}\nLabels: ${d.labels.join(", ") || "none"}`);
+  // ===== SLEEP REACTIONS =====
+  const sleepTriggers = [
+    "goodnight",
+    "good night",
+    "sleep",
+    "sleeping",
+    "sleep tight",
+    "sleep well",
+    "night"
+  ];
+
+  if (sleepTriggers.some(word => content.includes(word))) {
+    const reactions = ["🌙", "😴"];
+
+    const reaction =
+      reactions[Math.floor(Math.random() * reactions.length)];
+
+    msg.react(reaction);
+  }
+
+  // ===== BIRTHDAY =====
+  if (content.includes("happy birthday")) {
+    msg.reply("happy birthday love");
+  }
+
+  // ===== TIMEOUT =====
+  if (content.startsWith("mili timeout")) {
+
+    if (
+      !msg.member.permissions.has(
+        PermissionsBitField.Flags.ModerateMembers
+      )
+    ) {
+      return;
+    }
+
+    const member = msg.mentions.members.first();
+
+    const args = content.split(" ");
+    const minutes = parseInt(args[3]);
+
+    if (!member || isNaN(minutes)) {
+      return msg.reply(
+        "usage: mili timeout @user minutes"
+      );
+    }
+
+    await member.timeout(
+      minutes * 60 * 1000
+    );
+
+    msg.reply(
+      `enjoy your timeout ${member} — ${minutes} minutes`
+    );
+  }
+
+  // ===== UNTIMEOUT =====
+  if (content.startsWith("mili untimeout")) {
+
+    if (
+      !msg.member.permissions.has(
+        PermissionsBitField.Flags.ModerateMembers
+      )
+    ) {
+      return;
+    }
+
+    const member = msg.mentions.members.first();
+
+    if (!member) {
+      return;
+    }
+
+    await member.timeout(null);
+
+    msg.reply(
+      `timeout removed for ${member}`
+    );
+  }
+
+  // ===== TICKET ASSISTANT =====
+  if (
+    msg.channel.name &&
+    msg.channel.name.startsWith("staff-application")
+  ) {
+
+    const recentMessages = await msg.channel.messages.fetch({
+      limit: 10
+    });
+
+    const alreadySent = recentMessages.some(
+      m =>
+        m.author.id === client.user.id &&
+        m.content.includes("ᴘʟᴇᴀꜱᴇ ꜰɪʟʟ ᴏᴜᴛ")
+    );
+
+    if (!alreadySent) {
+
+      msg.channel.send(
+`> ᴘʟᴇᴀꜱᴇ ꜰɪʟʟ ᴏᴜᴛ ᴛʜɪꜱ ꜰᴏʀᴍ, ᴛʜᴀɴᴋꜱ ꜰᴏʀ ᴜʀ ᴛɪᴍᴇ ~ꜱᴄ 
+https://forms.gle/YKp9oRNRtTNdjRkW7`
+      );
+    }
+  }
+});
+
+// ===== DAILY REPORT =====
+setInterval(async () => {
+
+  const guild = client.guilds.cache.get(GUILD_ID);
+
+  if (!guild) return;
+
+  const channel =
+    guild.channels.cache.get(REPORT_CHANNEL_ID);
+
+  if (!channel) return;
+
+  let mostActive = "none";
+  let highest = 0;
+
+  for (const user in messageStats) {
+    if (messageStats[user] > highest) {
+      highest = messageStats[user];
+      mostActive = user;
+    }
+  }
+
+  const report =
+`Daily Server Report
+
+Joined: ${joinedToday.length}
+${joinedToday.map(u => `- ${u}`).join("\n") || "none"}
+
+Left: ${leftToday.length}
+${leftToday.map(u => `- ${u}`).join("\n") || "none"}
+
+Most Active User:
+${mostActive} — ${highest} messages
+
+Cookies Today:
+${dailyCookies}
+
+Golden Cookies:
+${goldenCookies}`;
+
+  channel.send(report);
+
+  // reset
+  joinedToday = [];
+  leftToday = [];
+  dailyCookies = 0;
+  goldenCookies = 0;
+  messageStats = {};
+
+}, 86400000);
+
+// ===== SLASH COMMANDS =====
+client.on("interactionCreate", async interaction => {
+
+  if (!interaction.isChatInputCommand()) return;
+
+  const user = getUser(
+    interaction.user.id,
+    interaction.user.username
+  );
+
+  // ===== /cookies =====
+  if (interaction.commandName === "cookies") {
+
+    return interaction.reply(
+      `${interaction.user.username} has ${user.cookies} cookies`
+    );
+  }
+
+  // ===== /cookietop =====
+  if (interaction.commandName === "cookietop") {
+
+    const topUsers = Object.values(users)
+      .sort((a, b) => b.cookies - a.cookies)
+      .slice(0, 10);
+
+    const leaderboard = topUsers
+      .map(
+        (u, i) =>
+          `${i + 1}. ${u.username} — ${u.cookies}`
+      )
+      .join("\n");
+
+    return interaction.reply(
+      `Cookie Leaderboard\n\n${leaderboard}`
+    );
+  }
+
+  // ===== /afk =====
+  if (interaction.commandName === "afk") {
+
+    const reason =
+      interaction.options.getString("reason");
+
+    user.afk = true;
+    user.afkReason = reason;
+
+    save();
+
+    return interaction.reply(
+      `you are now AFK: ${reason}`
+    );
   }
 });
 
 // ===== READY =====
 client.once("ready", () => {
-  console.log(`Milly online as ${client.user.tag}`);
+  console.log(`Mili online as ${client.user.tag}`);
 });
 
-// ===== LOCK =====
-client.on("guildCreate", g => {
-  if (g.id !== GUILD_ID) g.leave();
-});
-
+// ===== LOGIN =====
 client.login(TOKEN);
+```
