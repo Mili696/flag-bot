@@ -197,7 +197,7 @@ client.on("messageCreate", async msg => {
   // ================= TIMEOUT (STAFF ONLY) =================
   if (content.startsWith("mili timeout")) {
     if (!isStaffOrOwner(msg.member)) {
-      return msg.reply("❌ only staff or owner can use this command");
+      return msg.reply("only staff or owner can use this command.");
     }
 
     const member = msg.mentions.members.first();
@@ -209,20 +209,20 @@ client.on("messageCreate", async msg => {
     }
 
     await member.timeout(minutes * 60 * 1000);
-    msg.reply(`⛔ ${member} timed out for ${minutes} minutes`);
+    msg.reply(`Enjoy your timeout ${member} for ${minutes} minutes`);
   }
 
   // ================= UNTIMEOUT =================
   if (content.startsWith("mili untimeout")) {
     if (!isStaffOrOwner(msg.member)) {
-      return msg.reply("❌ only staff or owner can use this command");
+      return msg.reply("only staff or owner can use this command.");
     }
 
     const member = msg.mentions.members.first();
     if (!member) return msg.reply("mention a user");
 
     await member.timeout(null);
-    msg.reply(`✅ timeout removed for ${member}`);
+    msg.reply(`timeout removed for ${member}`);
   }
 
   // STAFF FORM
