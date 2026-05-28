@@ -27,7 +27,21 @@ const CLIENT_ID = "1485229970946002994";
 const GUILD_ID = "1434221318005588061";
 const REPORT_CHANNEL_ID = "1507340363852152902";
 
-// ❗ STOP CRASH IF TOKEN MISSING
+// ================= STAFF SYSTEM =================
+const STAFF_ROLE_IDS = [
+  "1434221318345064592"
+];
+
+function isStaffOrOwner(member) {
+  if (!member) return false;
+  if (member.guild.ownerId === member.id) return true;
+
+  return member.roles.cache.some(role =>
+    STAFF_ROLE_IDS.includes(role.id)
+  );
+}
+
+// ================= TOKEN CHECK =================
 if (!TOKEN) {
   console.error("❌ TOKEN is missing in environment variables");
   process.exit(1);
@@ -49,7 +63,7 @@ let dailyCookies = 0;
 let goldenCookies = 0;
 let messageStats = {};
 
-// ================= DISCORD CLIENT =================
+// ================= CLIENT =================
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
@@ -59,12 +73,12 @@ const client = new Client({
   ]
 });
 
-// ================= SAVE FUNCTION =================
+// ================= SAVE =================
 function save() {
   fs.writeFileSync(FILE, JSON.stringify(users, null, 2));
 }
 
-// ================= USER SYSTEM =================
+// ================= USER =================
 function getUser(id, username) {
   if (!users[id]) {
     users[id] = {
@@ -112,7 +126,7 @@ client.on("guildMemberRemove", member => {
   leftToday.push(member.user.username);
 });
 
-// MESSAGE SYSTEM
+// MESSAGE =================
 client.on("messageCreate", async msg => {
   if (msg.author.bot) return;
 
@@ -151,26 +165,23 @@ client.on("messageCreate", async msg => {
     user.cookies += amount;
     dailyCookies += amount;
 
+    save();
+
     await msg.react("🍪");
 
-    if (Math.random() < 0.15) msg.reply("another cookie added");
+    msg.reply(
+      `🍪 you said "cookie" ${amount} time(s)\n📊 total: ${user.cookies}`
+    );
+
     if (Math.random() < 0.01) {
       goldenCookies++;
-      msg.reply("golden cookie found");
+      msg.reply("🌟 golden cookie found!");
     }
-
-    save();
   }
 
   // SLEEP REACTIONS
   const sleepTriggers = [
-    "goodnight",
-    "good night",
-    "sleep",
-    "sleeping",
-    "sleep tight",
-    "sleep well",
-    "night"
+    "goodnight","good night","sleep","sleeping","sleep tight","sleep well","night"
   ];
 
   if (sleepTriggers.some(word => content.includes(word))) {
@@ -183,9 +194,11 @@ client.on("messageCreate", async msg => {
     msg.reply("happy birthday love");
   }
 
-  // TIMEOUT
+  // ================= TIMEOUT (STAFF ONLY) =================
   if (content.startsWith("mili timeout")) {
-    if (!msg.member.permissions.has(PermissionsBitField.Flags.ModerateMembers)) return;
+    if (!isStaffOrOwner(msg.member)) {
+      return msg.reply("❌ only staff or owner can use this command");
+    }
 
     const member = msg.mentions.members.first();
     const args = content.split(" ");
@@ -196,41 +209,44 @@ client.on("messageCreate", async msg => {
     }
 
     await member.timeout(minutes * 60 * 1000);
-    msg.reply(`enjoy your timeout ${member} — ${minutes} minutes`);
+    msg.reply(`⛔ ${member} timed out for ${minutes} minutes`);
   }
 
-  // UNTIMEOUT
+  // ================= UNTIMEOUT =================
   if (content.startsWith("mili untimeout")) {
-    if (!msg.member.permissions.has(PermissionsBitField.Flags.ModerateMembers)) return;
+    if (!isStaffOrOwner(msg.member)) {
+      return msg.reply("❌ only staff or owner can use this command");
+    }
 
     const member = msg.mentions.members.first();
-    if (!member) return;
+    if (!member) return msg.reply("mention a user");
 
     await member.timeout(null);
-    msg.reply(`timeout removed for ${member}`);
+    msg.reply(`✅ timeout removed for ${member}`);
   }
 
-  // STAFF FORM HELPER
-if (
-  msg.guild &&
-  msg.channel.isTextBased() &&
-  "name" in msg.channel &&
-  msg.channel.name?.startsWith("staff-application")
-) {
-  const recentMessages = await msg.channel.messages.fetch({ limit: 10 });
+  // STAFF FORM
+  if (
+    msg.guild &&
+    msg.channel.isTextBased() &&
+    msg.channel.name?.startsWith("staff-application")
+  ) {
+    const recentMessages = await msg.channel.messages.fetch({ limit: 10 });
 
-  const alreadySent = recentMessages.some(
-    m =>
-      m.author.id === client.user.id &&
-      m.content.includes("ᴘʟᴇᴀꜱᴇ ꜰɪʟʟ ᴏᴜᴛ")
-  );
-
-  if (!alreadySent) {
-    await msg.channel.send(
-      `> ᴘʟᴇᴀꜱᴇ ꜰɪʟʟ ᴏᴜᴛ ᴛʜɪꜱ ꜰᴏʀᴍ, ᴛʜᴀɴᴋꜱ ~ꜱᴄ\nhttps://forms.gle/YKp9oRNRtTNdjRkW7`
+    const alreadySent = recentMessages.some(
+      m =>
+        m.author.id === client.user.id &&
+        m.content.includes("ᴘʟᴇᴀꜱᴇ ꜰɪʟʟ ᴏᴜᴛ")
     );
+
+    if (!alreadySent) {
+      await msg.channel.send(
+        `> ᴘʟᴇᴀꜱᴇ ꜰɪʟʟ ᴏᴜᴛ ᴛʜɪꜱ ꜰᴏʀᴍ\nhttps://forms.gle/YKp9oRNRtTNdjRkW7`
+      );
+    }
   }
-}
+});
+
 // ================= DAILY REPORT =================
 setInterval(async () => {
   const guild = client.guilds.cache.get(GUILD_ID);
@@ -242,10 +258,10 @@ setInterval(async () => {
   let mostActive = "none";
   let highest = 0;
 
-  for (const user in messageStats) {
-    if (messageStats[user] > highest) {
-      highest = messageStats[user];
-      mostActive = user;
+  for (const u in messageStats) {
+    if (messageStats[u] > highest) {
+      highest = messageStats[u];
+      mostActive = u;
     }
   }
 
