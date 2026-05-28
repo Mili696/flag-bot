@@ -211,7 +211,12 @@ client.on("messageCreate", async msg => {
   }
 
   // STAFF FORM HELPER
- if (msg.channel.isTextBased() && msg.channel.name?.startsWith("staff-application")) {
+if (
+  msg.guild &&
+  msg.channel.isTextBased() &&
+  "name" in msg.channel &&
+  msg.channel.name?.startsWith("staff-application")
+) {
   const recentMessages = await msg.channel.messages.fetch({ limit: 10 });
 
   const alreadySent = recentMessages.some(
@@ -226,7 +231,6 @@ client.on("messageCreate", async msg => {
     );
   }
 }
-
 // ================= DAILY REPORT =================
 setInterval(async () => {
   const guild = client.guilds.cache.get(GUILD_ID);
