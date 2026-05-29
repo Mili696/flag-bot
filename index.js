@@ -138,7 +138,7 @@ client.on("channelCreate", async channel => {
   // STAFF APPLICATION
   if (name.startsWith("staff-application")) {
     await channel.send(
-      `> ᴘʟᴇᴀꜱᴇ ꜰɪʟʟ ᴏᴜᴛ ᴛʜɪꜱ ꜰᴏʀᴍ\nhttps://forms.gle/YKp9oRNRtTNdjRkW7`
+      `> Staff will be with you shortly but for now ᴘʟᴇᴀꜱᴇ ꜰɪʟʟ ᴏᴜᴛ ᴛʜɪꜱ ꜰᴏʀᴍ\nhttps://forms.gle/YKp9oRNRtTNdjRkW7`
     );
   }
 
@@ -169,7 +169,9 @@ client.on("messageCreate", async msg => {
   const content = msg.content.toLowerCase();
   const user = getUser(msg.author.id, msg.author.username);
 
-  // OWNER ONLY MILI REPLIES
+    // ================= OWNER + SPECIAL USER MILI REPLIES =================
+
+  // OWNER REPLIES
   if (
     msg.guild &&
     msg.guild.id === GUILD_ID &&
@@ -188,11 +190,24 @@ client.on("messageCreate", async msg => {
     return msg.reply(randomReply);
   }
 
-  if (!messageStats[msg.author.username]) {
-    messageStats[msg.author.username] = 0;
-  }
+  // SPECIAL USER REPLIES
+  if (
+    msg.guild &&
+    msg.guild.id === GUILD_ID &&
+    msg.author.id === "1469411903238312038" &&
+    (content === "mili" || content === "mils")
+  ) {
+    const replies = [
+      "ollie ollie ollie",
+      "My my ain't that the servers cutie?",
+      "Yes lollie?"
+    ];
 
-  messageStats[msg.author.username]++;
+    const randomReply =
+      replies[Math.floor(Math.random() * replies.length)];
+
+    return msg.reply(randomReply);
+  }
 
   // AFK RETURN
   if (user.afk) {
