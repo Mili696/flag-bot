@@ -126,6 +126,39 @@ client.on("guildMemberRemove", member => {
   leftToday.push(member.user.username);
 });
 
+// ================= CHANNEL AUTO MESSAGES =================
+client.on("channelCreate", async channel => {
+  if (!channel.isTextBased()) return;
+
+  const name = channel.name.toLowerCase();
+
+  // STAFF APPLICATION
+  if (name.startsWith("staff-application")) {
+    await channel.send(
+      `> ᴘʟᴇᴀꜱᴇ ꜰɪʟʟ ᴏᴜᴛ ᴛʜɪꜱ ꜰᴏʀᴍ\nhttps://forms.gle/YKp9oRNRtTNdjRkW7`
+    );
+  }
+
+  // SUPPORT
+  if (name.startsWith("support")) {
+    await channel.send(
+`> Hi there! Please explain your issue in a clear and constructive way.
+> Don’t hesitate to send screenshots so we can assist you better.
+> Thank you, — SC.`
+    );
+  }
+
+  // PARTNERSHIP
+  if (name.startsWith("partnership")) {
+    await channel.send(
+`> Heyy! It’s Mili. Please send your server advertisement while the staff team reviews the ticket.
+> Also, specify how you found our server and include any requests or partnership demands you may have.
+> If you don’t have any, please say "none" after sending the advertisement.
+> Thank you for your cooperation.`
+    );
+  }
+});
+
 // MESSAGE =================
 client.on("messageCreate", async msg => {
   if (msg.author.bot) return;
@@ -224,31 +257,10 @@ client.on("messageCreate", async msg => {
     await member.timeout(null);
     msg.reply(`timeout removed for ${member}`);
   }
-
-  // STAFF FORM
-  if (
-    msg.guild &&
-    msg.channel.isTextBased() &&
-    msg.channel.name?.startsWith("staff-application")
-  ) {
-    const recentMessages = await msg.channel.messages.fetch({ limit: 10 });
-
-    const alreadySent = recentMessages.some(
-      m =>
-        m.author.id === client.user.id &&
-        m.content.includes("ᴘʟᴇᴀꜱᴇ ꜰɪʟʟ ᴏᴜᴛ")
-    );
-
-    if (!alreadySent) {
-      await msg.channel.send(
-        `> ᴘʟᴇᴀꜱᴇ ꜰɪʟʟ ᴏᴜᴛ ᴛʜɪꜱ ꜰᴏʀᴍ\nhttps://forms.gle/YKp9oRNRtTNdjRkW7`
-      );
-    }
-  }
 });
 
 // ================= DAILY REPORT =================
-setInterval(async () => {
+async function sendDailyReport() {
   const guild = client.guilds.cache.get(GUILD_ID);
   if (!guild) return;
 
@@ -284,14 +296,24 @@ Golden Cookies:
 ${goldenCookies}
 `;
 
-  channel.send(report);
+  await channel.send(report);
 
   joinedToday = [];
   leftToday = [];
   dailyCookies = 0;
   goldenCookies = 0;
   messageStats = {};
-}, 86400000);
+}
+
+// CHECK EVERY MINUTE
+setInterval(async () => {
+  const now = new Date();
+
+  // 12:00 AM
+  if (now.getHours() === 0 && now.getMinutes() === 0) {
+    await sendDailyReport();
+  }
+}, 60000);
 
 // ================= SLASH COMMANDS =================
 client.on("interactionCreate", async interaction => {
