@@ -132,6 +132,9 @@ client.on("channelCreate", async channel => {
 
   const name = channel.name.toLowerCase();
 
+  // 5 SECOND DELAY
+  await new Promise(resolve => setTimeout(resolve, 5000));
+
   // STAFF APPLICATION
   if (name.startsWith("staff-application")) {
     await channel.send(
@@ -165,6 +168,25 @@ client.on("messageCreate", async msg => {
 
   const content = msg.content.toLowerCase();
   const user = getUser(msg.author.id, msg.author.username);
+
+  // OWNER ONLY MILI REPLIES
+  if (
+    msg.guild &&
+    msg.guild.id === GUILD_ID &&
+    msg.author.id === msg.guild.ownerId &&
+    (content === "mili" || content === "mils")
+  ) {
+    const replies = [
+      "Yes Lily?",
+      "I'm here Lily",
+      "mm?"
+    ];
+
+    const randomReply =
+      replies[Math.floor(Math.random() * replies.length)];
+
+    return msg.reply(randomReply);
+  }
 
   if (!messageStats[msg.author.username]) {
     messageStats[msg.author.username] = 0;
