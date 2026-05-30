@@ -168,6 +168,21 @@ client.on("messageCreate", async msg => {
 
   const content = msg.content.toLowerCase();
   const user = getUser(msg.author.id, msg.author.username);
+  // OWNER COMMAND: MILI SAY HI TO ...
+if (
+  msg.guild &&
+  msg.guild.id === GUILD_ID &&
+  msg.author.id === msg.guild.ownerId &&
+  content.startsWith("mili say hi to ")
+) {
+  const target = msg.content.slice(15).trim();
+
+  if (!target) {
+    return msg.reply("who should I say hi to?");
+  }
+
+  return msg.reply(`Hi ${target} !! wsp?`);
+}
 
     // ================= OWNER + SPECIAL USER MILI REPLIES =================
 
