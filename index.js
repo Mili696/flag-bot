@@ -5,8 +5,7 @@ const {
   Client,
   GatewayIntentBits,
   REST,
-  Routes,
-  SlashCommandBuilder
+  Routes
 } = require("discord.js");
 
 // ================= EXPRESS KEEPALIVE =================
@@ -36,7 +35,6 @@ const STAFF_ROLE_IDS = [
 ];
 
 const URIEL_USER_ID = "1564186908052033557";
-const OTHER_SPECIAL_USER_ID = "1469411903238312038";
 
 // ================= CONFIG VALIDATION =================
 if (!TOKEN) {
@@ -164,17 +162,6 @@ function isTargetGuild(message) {
   return Boolean(message.guild && message.guild.id === GUILD_ID);
 }
 
-// ================= SLASH COMMAND DEFINITIONS =================
-const commands = [
-  new SlashCommandBuilder()
-    .setName("cookies")
-    .setDescription("View your cookie count"),
-
-  new SlashCommandBuilder()
-    .setName("cookietop")
-    .setDescription("View the cookie leaderboard")
-].map(command => command.toJSON());
-
 // ================= DAILY REPORT =================
 async function sendDailyReportFor(stats) {
   const guild = await client.guilds.fetch(GUILD_ID);
@@ -239,11 +226,37 @@ async function checkForNewDay() {
 }
 
 // ================= MEMBER JOIN / LEAVE =================
-client.on("guildMemberAdd", member => {
+client.on("guildMemberAdd", async member => {
   if (member.guild.id !== GUILD_ID) return;
 
   dailyStats.joined.push(member.user.username);
   saveDailyStats();
+
+  // Alert the daily-report channel when a joining account is younger than 4 days.
+  const FOUR_DAYS_MS = 4 * 24 * 60 * 60 * 1000;
+  const accountAgeMs = Date.now() - member.user.createdTimestamp;
+
+  if (accountAgeMs >= 0 && accountAgeMs < FOUR_DAYS_MS) {
+    try {
+      const channel = await member.guild.channels.fetch(REPORT_CHANNEL_ID);
+
+      if (!channel || !channel.isTextBased() || typeof channel.send !== "function") {
+        throw new Error("The daily report channel is missing or is not a text channel.");
+      }
+
+      const accountAgeDays = accountAgeMs / (24 * 60 * 60 * 1000);
+
+      await channel.send(
+        `⚠️ **New account alert**\n` +
+        `A member with a Discord account younger than 4 days just joined.\n` +
+        `User: <@${member.id}> (${member.user.username})\n` +
+        `User ID: \`${member.id}\`\n` +
+        `Account age: ${accountAgeDays.toFixed(2)} days`
+      );
+    } catch (error) {
+      console.error("Could not send the new-account alert:", error);
+    }
+  }
 });
 
 client.on("guildMemberRemove", member => {
@@ -346,7 +359,7 @@ client.on("messageCreate", async message => {
 
       try {
         await target.ban({ reason });
-        return message.reply(`🔨 ${target.user.tag} has been banned. Reason: ${reason}`);
+        return message.reply(` ${target.user.tag}  banned.`);
       } catch (error) {
         console.error("Ban command failed:", error);
         return message.reply("I couldn't ban that member. Check my Ban Members permission and role hierarchy.");
@@ -428,10 +441,9 @@ client.on("messageCreate", async message => {
     ) {
       const replies = [
         "Hey uriel",
-        "Wsp sam?",
+        "Wspp sam?",
         "What can i do for you?",
-        "I'm Here Sam",
-        "mmm?"
+        "I'm Here Sam"
       ];
 
       return message.reply(replies[Math.floor(Math.random() * replies.length)]);
@@ -446,8 +458,7 @@ client.on("messageCreate", async message => {
       const replies = [
         "Yes Lily?",
         "I'm here Lily",
-        "mm?",
-        "Tell me Lil"
+        "mm?"
       ];
 
       return message.reply(replies[Math.floor(Math.random() * replies.length)]);
@@ -498,60 +509,19 @@ client.on("messageCreate", async message => {
   }
 });
 
-// ================= SLASH COMMAND HANDLER =================
-client.on("interactionCreate", async interaction => {
-  try {
-    if (!interaction.isChatInputCommand()) return;
-
-    if (interaction.commandName === "cookies") {
-      const user = getUser(interaction.user.id, interaction.user.username);
-
-      return interaction.reply(
-        `${interaction.user.username} has ${user.cookies} cookies`
-      );
-    }
-
-    if (interaction.commandName === "cookietop") {
-      const topUsers = Object.entries(users)
-        .sort((a, b) => (Number(b[1].cookies) || 0) - (Number(a[1].cookies) || 0))
-        .slice(0, 10);
-
-      if (topUsers.length === 0) {
-        return interaction.reply("No cookies have been collected yet!");
-      }
-
-      const leaderboard = topUsers
-        .map(([userId, entry], index) =>
-          `${index + 1}. ${entry.username || userId} — ${Number(entry.cookies) || 0}`
-        )
-        .join("\n");
-
-      return interaction.reply(`Cookie Leaderboard\n\n${leaderboard}`);
-    }
-  } catch (error) {
-    console.error("Slash command failed:", error);
-
-    if (interaction.isRepliable() && !interaction.replied && !interaction.deferred) {
-      await interaction.reply({
-        content: "Something went wrong while running that command.",
-        ephemeral: true
-      }).catch(console.error);
-    }
-  }
-});
-
 // ================= READY =================
 client.once("ready", async () => {
   console.log(`Mili online as ${client.user.tag}`);
 
   try {
+    // Remove previously registered guild slash commands (/cookies and /cookietop).
     await rest.put(
       Routes.applicationGuildCommands(CLIENT_ID, GUILD_ID),
-      { body: commands }
+      { body: [] }
     );
-    console.log("Slash commands registered.");
+    console.log("Guild slash commands cleared.");
   } catch (error) {
-    console.error("Could not register slash commands:", error);
+    console.error("Could not clear old slash commands:", error);
   }
 
   // If the bot was offline across midnight, try to send the saved previous-day report.
