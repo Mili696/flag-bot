@@ -396,6 +396,7 @@ function ownedPet(u, name) {
 
 function petImage(name) {
   return path.join(
+     __dirname,
     "assets",
     "pets",
     `${name.toLowerCase().replace(/[^a-z0-9]+/g, "_")}.png`
@@ -403,7 +404,7 @@ function petImage(name) {
 }
 
 function asset(file) {
-  const p = path.join("assets", file);
+  const p = path.join(__dirname, "assets", file);
 
   return fs.existsSync(p) ? p : null;
 }
