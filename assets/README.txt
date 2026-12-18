@@ -1,0 +1,1 @@
+Mili image assets folder
