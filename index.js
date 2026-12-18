@@ -216,7 +216,7 @@ const LOCATIONS = [
   {
     name: "Moonlight Garden",
     level: 20,
-    image: "Moonlight_garden.png"
+    image: "moonlight_garden.png"
   }
 ];
 
@@ -1154,7 +1154,23 @@ client.on("messageCreate", async message => {
       message.author.id,
       message.author.username
     );
+// Initialize daily quests automatically
+const today = dateKey();
 
+if (!user.quest || user.quest.date !== today) {
+  user.quest = {
+    date: today,
+    find: 0,
+    battles: 0,
+    messages: 0,
+    claimed: []
+  };
+}
+
+user.quest.claimed = Array.isArray(user.quest.claimed)
+  ? user.quest.claimed
+  : [];
+    
     if (inGuild) {
       user.stats.messages =
         (Number(user.stats.messages) || 0) + 1;
@@ -1388,11 +1404,112 @@ client.on("messageCreate", async message => {
       return;
     }
 
-    const command = match[1].trim();
+       const command = match[1].trim();
 
     const parts = command.split(/\s+/);
 
-    const head = (parts.shift() || "").toLowerCase();
+    let head = (parts.shift() || "").toLowerCase();
+
+    // ================= SHORT GAME COMMANDS =================
+
+    // Short location codes for Cookie Find
+    if (head === "find") {
+      const locations = {
+        ef: "Enchanted Forest",
+        cc: "Crystal Cave",
+        sb: "Sugar Beach",
+        mg: "Moonlight Garden"
+      };
+
+      if (parts[1]) {
+        const code = parts[1].toLowerCase();
+
+        if (locations[code]) {
+          parts[1] = locations[code];
+        }
+      }
+
+      head = "cookie";
+      parts.unshift("find");
+    }
+
+    // Short gambling commands
+    if (["flip", "slots", "dice"].includes(head)) {
+      const game = head;
+
+      head = "cookie";
+      parts.unshift(game);
+
+      // h = heads, t = tails
+      if (game === "flip" && parts[2]) {
+        const choice = parts[2].toLowerCase();
+
+        if (choice === "h") parts[2] = "heads";
+        if (choice === "t") parts[2] = "tails";
+      }
+    }
+
+    // Short chest commands
+    if (
+      head === "open" &&
+      ["common", "rare", "legendary"].includes(
+        (parts[0] || "").toLowerCase()
+      )
+    ) {
+      parts.unshift("chest");
+    }
+
+    // Food-first feeding command:
+    // M feed Cookie Biscuit Forest Bunny
+    if (head === "feed") {
+      const feedText = parts.join(" ");
+
+      const foodNames = Object.keys(SHOP)
+        .filter(name => SHOP[name].type === "food")
+        .sort((a, b) => b.length - a.length);
+
+      const food = foodNames.find(name =>
+        feedText.toLowerCase().startsWith(name + " ")
+      );
+
+      if (food) {
+        const petName = feedText
+          .slice(food.length)
+          .trim();
+
+        if (petName) {
+          parts.splice(
+            0,
+            parts.length,
+            petName,
+            "with",
+            food
+          );
+        }
+      }
+    }
+
+    // ================= END SHORT GAME COMMANDS =================
+    // ================= OWNER COOKIE GRANT =================
+    if (head === "add" && parts[0]?.toLowerCase() === "cookies") {
+      if (message.author.id !== message.guild.ownerId) {
+        return message.reply("Only the server owner can use this command.");
+      }
+
+      const amount = Number(parts[1]);
+
+      if (!Number.isSafeInteger(amount) || amount < 1) {
+        return message.reply("Usage: M add cookies 5000000");
+      }
+
+      addCookies(user, amount);
+      saveUsers();
+
+      return message.reply(
+        `🍪 Added **${fmt(amount)} cookies** to your wallet! Your new balance is **${fmt(user.cookies)} cookies**.`
+      );
+    }
+
 
     // ================= TERMS =================
     if (head === "terms") {
@@ -1421,19 +1538,19 @@ client.on("messageCreate", async message => {
             "`M give cookie @user amount` • `M shop` • `M buy item name` • `M cookie stock`\n\n" +
 
             "**Exploration & pets**\n" +
-            "`M cookie find short Enchanted Forest` • `M cookie find long Crystal Cave` • `M pets` • `M locations` • `M select Pet Name` • `M feed Pet Name with item name`\n\n" +
-
+            "`M find short EF` • `M find long EF` • `M pets` • `M locations` • `M select Pet Name` • `M feed Food Name Pet Name`\n\n" +
+           
             "**Battles**\n" +
             "`M battle` • `M battle easy|medium|hard` • `M battle @user [wager]` • `M battle accept` • `M battle decline` • `M battle use Health|Defense|Attack Potion`\n\n" +
 
             "**Other games**\n" +
-            "`M cookie flip amount heads|tails` • `M cookie dice amount number` • `M cookie slots amount`\n\n" +
+            "`M flip amount h|t` • `M dice amount number` • `M slots amount`\n\n" +
 
             "**Bonds & rewards**\n" +
             "`M bond offer @user friendship|family|marriage` • `M bond accept` • `M bond decline` • `M bond end` • `M bond claim` • `M quest` • `M quest claim find|battles|messages` • `M achievements`\n\n" +
 
             "**Chests**\n" +
-            "`M open chest`"
+            "`M open common` • `M open rare` • `M open legendary`"
           )
         ]
       });
