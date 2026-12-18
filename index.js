@@ -405,8 +405,13 @@ function petImage(name) {
 
 function asset(file) {
   const p = path.join(__dirname, "assets", file);
+  const exists = fs.existsSync(p);
 
-  return fs.existsSync(p) ? p : null;
+  console.log(
+    `[ASSET CHECK] ${p} => ${exists ? "FOUND" : "MISSING"}`
+  );
+
+  return exists ? p : null;
 }
 
 function addPet(u, pet) {
