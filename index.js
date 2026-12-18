@@ -1770,38 +1770,54 @@ user.quest.claimed = Array.isArray(user.quest.claimed)
     }
 
     // ================= BUY =================
-    if (head === "buy") {
-      const name = parts.join(" ").toLowerCase();
+   if (head === "buy") {
+  const name = parts.join(" ").toLowerCase();
 
-      const item = SHOP[name];
+  const item = SHOP[name];
 
-      if (!item) {
-        return message.reply(
-          "I couldn't find that item. Type `M shop` to see the shop."
-        );
-      }
+  if (!item) {
+    return message.reply(
+      "I couldn't find that item. Type `M shop` to see the shop."
+    );
+  }
 
-      if (item.type === "bond" && user.bond) {
-        return message.reply(
-          "You already have an active bond. End it before buying another."
-        );
-      }
+  if (item.type === "bond" && user.bond) {
+    return message.reply(
+      "You already have an active bond. End it before buying another."
+    );
+  }
 
-      if (!spendCookies(user, item.price)) {
-        return message.reply(
-          `You need ${item.price} cookies.`
-        );
-      }
+  if (!spendCookies(user, item.price)) {
+    return message.reply(
+      `You need ${item.price} cookies.`
+    );
+  }
 
-      giveItem(user, name);
+  giveItem(user, name);
 
-      saveUsers();
+  saveUsers();
 
-      return message.reply(
-        `🛍️ Purchased **${item.label}** for ${item.price} cookies!`
-      );
-    }
+  const folder = {
+    food: "food",
+    battle: "potions",
+    bond: "bonds"
+  }[item.type];
 
+  const filename = name.replace(/[^a-z0-9]+/g, "_") + ".png";
+  const imagePath = path.join(__dirname, "assets", folder, filename);
+
+  const purchaseMessage =
+    `🛍️ Purchased **${item.label}** for ${item.price} cookies!`;
+
+  if (fs.existsSync(imagePath)) {
+    return message.reply({
+      content: purchaseMessage,
+      files: [imagePath]
+    });
+  }
+
+  return message.reply(purchaseMessage);
+}
     // ================= PET COLLECTION =================
     if (head === "pets") {
       const groups = LOCATIONS.map(location =>
